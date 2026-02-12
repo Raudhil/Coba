@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f0f0f" />
+    <title>Novel Reader — Dark</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Merriweather:wght@300;400;700&family=Poppins:wght@300;400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0f0f0f;
+            --surface: #1a1a1a;
+            --surface2: #242424;
+            --surface3: #2d2d2d;
+            --text: #e0e0e0;
+            --text-muted: #aaaaaa;
+            --text-faint: #888888;
+            --accent: #00aaff;
+            --border: #333333;
+            --radius: 12px;
+            --transition: all 0.3s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Topbar */
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+        .nav-left, .nav-right { display: flex; gap: 10px; align-items: center; }
+        .btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn:hover {
+            background: var(--surface2);
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateY(-1px);
+        }
+        .btn.small { padding: 6px 10px; font-size: 13px; }
+        .btn.muted { opacity: 0.7; }
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #000;
+            font-weight: 500;
+        }
+        .btn.primary:hover { background: #33bbff; }
+
+        /* Sidebar */
+        .filelist {
+            width: 320px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            overflow-y: auto;
+            transition: var(--transition);
+            flex-shrink: 0;
+            z-index: 50;
+        }
+        .filelist.collapsed {
+            width: 0;
+            padding: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+        .chapter-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 16px;
+        }
+        .chapter-item {
+            background: var(--surface2);
+            border-radius: 10px;
+            padding: 14px 16px;
+            cursor: pointer;
+            transition: var(--transition);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 15px;
+        }
+        .chapter-item:hover {
+            background: var(--surface3);
+            border-color: var(--accent);
+            transform: translateX(4px);
+        }
+        .chapter-item.active {
+            background: rgba(0, 170, 255, 0.15);
+            border-color: var(--accent);
+            color: var(--accent);
+            font-weight: 500;
+        }
+        .chapter-item .icon { font-size: 18px; }
+        .empty {
+            color: var(--text-faint);
+            text-align: center;
+            margin-top: 60px;
+            font-size: 15px;
+        }
+
+        /* Main layout */
+        .wrap {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        .reader {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px 40px;
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        @media (max-width: 900px) { .reader { padding: 20px; } }
+
+        .reader-inner {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            min-height: calc(100vh - 120px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Chapter header */
+        .chapter-header {
+            margin-bottom: 40px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 20px;
+        }
+        .chapter-header h1 {
+            font-family: 'Merriweather', serif;
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .meta-small { color: var(--text-muted); font-size: 14px; margin-bottom: 12px; }
+        .chapter-nav {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        /* Content */
+        #content {
+            flex: 1;
+            font-family: 'Merriweather', serif;
+            font-size: 20px;
+            line-height: 1.8;
+            text-align: justify;
+            hyphens: auto;
+            word-spacing: 0.05em;
+            padding: 20px 0;
+            outline: none;
+        }
+        #content p { margin-bottom: 1.6em; }
+
+        /* Footer */
+        .chapter-footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Modals */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: var(--transition);
+            z-index: 1000;
+            backdrop-filter: blur(8px);
+        }
+        .modal.show { opacity: 1; visibility: visible; }
+        .modal-inner {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 30px;
+            width: 90%;
+            max-width: 560px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            transform: scale(0.95);
+            transition: var(--transition);
+        }
+        .modal.show .modal-inner { transform: scale(1); }
+        .modal h2 { margin-bottom: 20px; font-size: 22px; text-align: center; }
+        .modal textarea {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            color: var(--text);
+            font-size: 15px;
+            resize: vertical;
+            min-height: 240px;
+        }
+        .opt-row {
+            margin-bottom: 20px;
+        }
+        .opt-row label {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 15px;
+        }
+        .opt-row select, .opt-row input[type="range"] {
+            padding: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .topbar { padding: 12px; }
+            .filelist {
+                position: fixed;
+                top: 60px; bottom: 0; left: 0;
+                transform: translateX(-100%);
+                width: 320px;
+            }
+            .filelist.show { transform: translateX(0); }
+            .filelist.collapsed { transform: translateX(-100%); }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="topbar">
+        <div class="nav-left">
+            <button id="sidebarToggle" class="btn small">☰ Chapters</button>
+            <button id="uploadBtn" class="btn small">Upload</button>
+            <button id="deleteAllBtn" class="btn small muted">Hapus Semua</button>
+        </div>
+        <div class="nav-right">
+            <button id="optionsBtn" class="btn">Options ⚙️</button>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <aside class="filelist" id="fileList">
+            <div class="empty">Unggah file .txt atau paste teks untuk memulai membaca</div>
+            <div class="chapter-list" id="chapterList"></div>
+        </aside>
+
+        <section class="reader" id="reader">
+            <div class="reader-inner">
+                <header class="chapter-header">
+                    <h1 id="title">Tidak ada file terbuka</h1>
+                    <div id="meta" class="meta-small">—</div>
+                    <div id="historyWrap" class="history-wrap">
+                        <button id="historyBtn" class="btn small muted" style="display:none">Terakhir: —</button>
+                    </div>
+                    <div class="chapter-nav">
+                        <button id="prevBtn" class="btn small">← Sebelumnya</button>
+                        <button id="nextBtn" class="btn small">Berikutnya →</button>
+                    </div>
+                </header>
+
+                <article id="content" class="content" tabindex="0"></article>
+
+                <footer class="chapter-footer">
+                    <button id="prevBtnBottom" class="btn small">← Sebelumnya</button>
+                    <button id="nextBtnBottom" class="btn small">Berikutnya →</button>
+                </footer>
+            </div>
+        </section>
+    </main>
+
+    <!-- Paste Modal -->
+    <div id="pasteModal" class="modal" aria-hidden="true">
+        <div class="modal-inner">
+            <h2>Paste Teks Novel</h2>
+            <textarea id="pasteArea" placeholder="Tempel teks novel di sini..." rows="12"></textarea>
+            <div class="modal-actions">
+                <button id="pasteCancel" class="btn muted">Batal</button>
+                <button id="pasteLoad" class="btn primary">Muat Novel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Options Modal -->
+    <div id="optionsModal" class="modal" aria-hidden="true">
+        <div class="modal-inner">
+            <h2>Pengaturan Tampilan</h2>
+            <div class="opt-row">
+                <label>Font
+                    <select id="optFontSelect">
+                        <option value="merri">Merriweather (Serif)</option>
+                        <option value="inter">Inter (Sans)</option>
+                        <option value="poppins">Poppins (Sans)</option>
+                        <option value="montserrat">Montserrat (Sans)</option>
+                    </select>
+                </label>
+            </div>
+            <div class="opt-row">
+                <label>Ukuran Font (px)
+                    <input id="optFontSize" type="range" min="14" max="32" value="20">
+                    <span id="fontSizeValue">20px</span>
+                </label>
+            </div>
+            <div class="opt-row">
+                <label>Jarak Baris
+                    <span id="lineHeightValue">1.8</span>
+                    <input id="optLineHeight" type="range" min="1.2" max="2.6" step="0.05" value="1.8">
+                </label>
+            </div>
+            <div class="modal-actions">
+                <button id="optionsClose" class="btn muted">Batal</button>
+                <button id="clearSavedBtn" class="btn muted">Clear Saved</button>
+                <button id="optionsSave" class="btn primary">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <input id="fileInput" type="file" accept=".txt" multiple style="display:none" />
+
+    <script>
+        // ==== Elemen DOM ====
+        const sidebar = document.getElementById('fileList');
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        const chapterList = document.getElementById('chapterList');
+        const content = document.getElementById('content');
+        const titleEl = document.getElementById('title');
+        const metaEl = document.getElementById('meta');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const prevBtnBottom = document.getElementById('prevBtnBottom');
+        const nextBtnBottom = document.getElementById('nextBtnBottom');
+        const deleteAllBtn = document.getElementById('deleteAllBtn');
+        const clearSavedBtn = document.getElementById('clearSavedBtn');
+
+        // ==== State Global ====
+        let chapters = {}; // {filename: content}
+        let chapterNames = []; // Array nama file yang terurut
+        let currentChapter = null;
+
+        // ==== Sidebar Toggle (Desktop & Mobile) ====
+        sidebarToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('collapsed');
+            if (window.innerWidth <= 768) {
+                sidebar.classList.toggle('show', !sidebar.classList.contains('collapsed'));
+            }
+        });
+
+        // ==== Options Modal & Font Settings ====
+        const optionsModal = document.getElementById('optionsModal');
+        const optionsBtn = document.getElementById('optionsBtn');
+        const optionsClose = document.getElementById('optionsClose');
+        const optionsSave = document.getElementById('optionsSave');
+
+        const fontSelect = document.getElementById('optFontSelect');
+        const fontSizeSlider = document.getElementById('optFontSize');
+        const lineHeightSlider = document.getElementById('optLineHeight');
+        const fontSizeValue = document.getElementById('fontSizeValue');
+        const lineHeightValue = document.getElementById('lineHeightValue');
+
+        const fonts = {
+            merri: "'Merriweather', serif",
+            inter: "'Inter', sans-serif",
+            poppins: "'Poppins', sans-serif",
+            montserrat: "'Montserrat', sans-serif"
+        };
+
+        // Update nilai slider secara live
+        fontSizeSlider.addEventListener('input', () => fontSizeValue.textContent = fontSizeSlider.value + 'px');
+        lineHeightSlider.addEventListener('input', () => lineHeightValue.textContent = lineHeightSlider.value);
+
+        function loadSettings() {
+            const saved = JSON.parse(localStorage.getItem('novelReaderSettings') || '{}');
+            fontSelect.value = saved.font || 'merri';
+            fontSizeSlider.value = saved.size || 20;
+            lineHeightSlider.value = saved.lineHeight || 1.8;
+            applySettings();
+        }
+
+        function applySettings() {
+            content.style.fontFamily = fonts[fontSelect.value];
+            content.style.fontSize = fontSizeSlider.value + 'px';
+            content.style.lineHeight = lineHeightSlider.value;
+            fontSizeValue.textContent = fontSizeSlider.value + 'px';
+            lineHeightValue.textContent = lineHeightSlider.value;
+        }
+
+        optionsSave.addEventListener('click', () => {
+            const settings = {
+                font: fontSelect.value,
+                size: fontSizeSlider.value,
+                lineHeight: lineHeightSlider.value
+            };
+            localStorage.setItem('novelReaderSettings', JSON.stringify(settings));
+            applySettings();
+            optionsModal.classList.remove('show');
+        });
+
+        optionsBtn.addEventListener('click', () => {
+            loadSettings();
+            optionsModal.classList.add('show');
+        });
+        optionsClose.addEventListener('click', () => optionsModal.classList.remove('show'));
+        optionsModal.addEventListener('click', (e) => {
+            if (e.target === optionsModal) optionsModal.classList.remove('show');
+        });
+
+        // Init settings saat load
+        loadSettings();
+
+        // ==== Fungsi Utilitas ====
+        function sortChapterNames(names) {
+            return names.sort((a, b) => {
+                const numA = parseInt(a.match(/\d+/)?.[0] || '0');
+                const numB = parseInt(b.match(/\d+/)?.[0] || '0');
+                return numA - numB;
+            });
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('novelChapters', JSON.stringify(chapters));
+            localStorage.setItem('chapterNames', JSON.stringify(chapterNames));
+        }
+
+        function loadFromLocalStorage() {
+            const savedChapters = localStorage.getItem('novelChapters');
+            const savedNames = localStorage.getItem('chapterNames');
+            
+            if (savedChapters && savedNames) {
+                chapters = JSON.parse(savedChapters);
+                chapterNames = JSON.parse(savedNames);
+                renderChapterList();
+                
+                // Load chapter terakhir yang dibaca
+                const lastChapter = localStorage.getItem('lastReadChapter');
+                if (lastChapter && chapters[lastChapter]) {
+                    loadChapter(lastChapter);
+                } else if (chapterNames.length > 0) {
+                    loadChapter(chapterNames[0]);
+                }
+            }
+        }
+
+        function saveLastReadChapter(filename) {
+            localStorage.setItem('lastReadChapter', filename);
+        }
+
+        // ==== Render Chapter List ====
+        function renderChapterList() {
+            chapterList.innerHTML = '';
+            
+            if (chapterNames.length === 0) {
+                return;
+            }
+
+            chapterNames.forEach(filename => {
+                const cleanName = filename
+                    .replace('.txt', '')
+                    .replace(/_/g, ' ')
+                    .replace(/\b\w/g, l => l.toUpperCase());
+
+                const item = document.createElement('div');
+                item.className = 'chapter-item';
+                if (filename === currentChapter) {
+                    item.classList.add('active');
+                }
+                item.innerHTML = `<span class="icon">📖</span><span>${cleanName}</span>`;
+                item.addEventListener('click', () => loadChapter(filename));
+                chapterList.appendChild(item);
+            });
+        }
+
+        // ==== Load Chapter ====
+        function loadChapter(filename) {
+            if (!chapters[filename]) return;
+
+            currentChapter = filename;
+            const text = chapters[filename];
+            
+            // Update title
+            const cleanName = filename
+                .replace('.txt', '')
+                .replace(/_/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+            titleEl.textContent = cleanName;
+
+            // Update meta
+            const index = chapterNames.indexOf(filename);
+            metaEl.textContent = `Chapter ${index + 1} dari ${chapterNames.length}`;
+
+            // Update content - convert line breaks to paragraphs
+            const paragraphs = text
+                .split('\n')
+                .filter(line => line.trim())
+                .map(line => `<p>${line.trim()}</p>`)
+                .join('');
+            content.innerHTML = paragraphs || '<p>Konten kosong</p>';
+
+            // Update active state
+            document.querySelectorAll('.chapter-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            const items = document.querySelectorAll('.chapter-item');
+            if (items[index]) {
+                items[index].classList.add('active');
+            }
+
+            // Update navigation buttons
+            updateNavButtons();
+
+            // Save as last read
+            saveLastReadChapter(filename);
+
+            // Scroll to top
+            document.getElementById('reader').scrollTop = 0;
+
+            // Close sidebar on mobile
+            if (window.innerWidth <= 768) {
+                sidebar.classList.add('collapsed');
+                sidebar.classList.remove('show');
+            }
+        }
+
+        // ==== Navigation ====
+        function updateNavButtons() {
+            const index = chapterNames.indexOf(currentChapter);
+            const hasPrev = index > 0;
+            const hasNext = index < chapterNames.length - 1;
+
+            prevBtn.disabled = !hasPrev;
+            prevBtnBottom.disabled = !hasPrev;
+            nextBtn.disabled = !hasNext;
+            nextBtnBottom.disabled = !hasNext;
+
+            prevBtn.style.opacity = hasPrev ? '1' : '0.5';
+            prevBtnBottom.style.opacity = hasPrev ? '1' : '0.5';
+            nextBtn.style.opacity = hasNext ? '1' : '0.5';
+            nextBtnBottom.style.opacity = hasNext ? '1' : '0.5';
+        }
+
+        function goToPrevChapter() {
+            const index = chapterNames.indexOf(currentChapter);
+            if (index > 0) {
+                loadChapter(chapterNames[index - 1]);
+            }
+        }
+
+        function goToNextChapter() {
+            const index = chapterNames.indexOf(currentChapter);
+            if (index < chapterNames.length - 1) {
+                loadChapter(chapterNames[index + 1]);
+            }
+        }
+
+        prevBtn.addEventListener('click', goToPrevChapter);
+        prevBtnBottom.addEventListener('click', goToPrevChapter);
+        nextBtn.addEventListener('click', goToNextChapter);
+        nextBtnBottom.addEventListener('click', goToNextChapter);
+
+        // ==== Upload File ====
+        document.getElementById('uploadBtn').addEventListener('click', () => {
+            document.getElementById('fileInput').click();
+        });
+
+        document.getElementById('fileInput').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            
+            for (const file of files) {
+                if (!file.name.endsWith('.txt')) continue;
+                
+                try {
+                    const text = await readFileAsText(file);
+                    chapters[file.name] = text;
+                    
+                    if (!chapterNames.includes(file.name)) {
+                        chapterNames.push(file.name);
+                    }
+                } catch (err) {
+                    console.error('Error reading file:', file.name, err);
+                }
+            }
+
+            // Sort chapters
+            chapterNames = sortChapterNames(chapterNames);
+            
+            // Save to localStorage
+            saveToLocalStorage();
+            
+            // Render list
+            renderChapterList();
+            
+            // Load first chapter if none is loaded
+            if (!currentChapter && chapterNames.length > 0) {
+                loadChapter(chapterNames[0]);
+            }
+
+            // Reset input
+            e.target.value = '';
+        });
+
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = (e) => reject(e);
+                reader.readAsText(file, 'UTF-8');
+            });
+        }
+
+        // ==== Delete All ====
+        deleteAllBtn.addEventListener('click', () => {
+            if (!confirm('Hapus semua chapter yang tersimpan?')) return;
+            
+            chapters = {};
+            chapterNames = [];
+            currentChapter = null;
+            
+            localStorage.removeItem('novelChapters');
+            localStorage.removeItem('chapterNames');
+            localStorage.removeItem('lastReadChapter');
+            
+            chapterList.innerHTML = '';
+            titleEl.textContent = 'Tidak ada file terbuka';
+            metaEl.textContent = '—';
+            content.innerHTML = '';
+            
+            updateNavButtons();
+        });
+
+        // ==== Clear Saved Settings ====
+        clearSavedBtn.addEventListener('click', () => {
+            if (!confirm('Hapus pengaturan yang tersimpan?')) return;
+            localStorage.removeItem('novelReaderSettings');
+            loadSettings();
+            optionsModal.classList.remove('show');
+        });
+
+        // ==== Load saat halaman dibuka ====
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromLocalStorage();
+        });
+    </script>
+</body>
+
+</html>
